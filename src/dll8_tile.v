@@ -287,17 +287,17 @@ module dll8_tile #(
                                    : (pd_raw ? 2'b11 : 2'b01);
     wire upd_en = acq_done ? 1'b1 : acq_upd;
 
+    wire [10:0] s_max11 = S_MAX[10:0];
+    wire [10:0] s_up    = (loop_code_q > (s_max11 - ki_eff)) ? s_max11
+                                                             : (loop_code_q + ki_eff);
+    wire [10:0] s_dn    = (loop_code_q < ki_eff) ? 11'd0 : (loop_code_q - ki_eff);
     always @(posedge loop_clk or negedge RST_N) begin
         if (!RST_N)          loop_code_q <= 11'd0;
         else if (!EN)        loop_code_q <= {CODE_INIT, 3'b000};
         else if (HOLD)       loop_code_q <= loop_code_q;
         else if (!upd_en)    loop_code_q <= loop_code_q;
-        else if (pd_used == 2'b01)
-            loop_code_q <= (loop_code_q > S_MAX - ki_eff) ? S_MAX[10:0]
-                                                          : loop_code_q + ki_eff;
-        else if (pd_used == 2'b11)
-            loop_code_q <= (loop_code_q < ki_eff) ? 11'd0
-                                                  : loop_code_q - ki_eff;
+        else if (pd_used == 2'b01) loop_code_q <= s_up;
+        else if (pd_used == 2'b11) loop_code_q <= s_dn;
     end
     assign LOOP_S    = loop_code_q;
     assign LOOP_CODE = loop_code_q[9:3];

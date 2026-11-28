@@ -61,3 +61,7 @@ MACROS:
       line_b:
         location: [226.8, 20]
         orientation: N
+
+# SR-regenerator latch loop exception (see tile.sdc)
+PNR_SDC_FILE: dir::tile.sdc
+SIGNOFF_SDC_FILE: dir::tile.sdc
