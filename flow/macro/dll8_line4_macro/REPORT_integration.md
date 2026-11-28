@@ -126,11 +126,24 @@ congestion (flow_test/tile.yaml).
   pitch (plus the M4/M3 staircase groups), and the tile's logic area is only
   ~21 000 um^2 (util ~5 % of the 520x760 die).
 
-## Consequence / next options
-1. Dump the .drc coordinates (standalone DRT running) and fix the pin
-   approach locally (they are few and localized).
-2. If the pin field itself is the limit, the macro needs a bounded EN-escape
-   respin: more vertical pitch or a second M4/M5 plane with a regular grid.
-   This is a *macro* change (DRC+LVS+views re-run), not an RTL change.
-3. The RTL is unaffected: it is verified and synthesizes/STA-passes with the
-   SR regenerators (latch loop broken by tile.sdc).
+## ROOT CAUSE (confirmed from the pin inventory + DRC bboxes)
+
+The macro's EN pin field has **0.51-0.52 um y-pitch on M4 and M5** (0.30 um
+pin height -> 0.21-0.22 um space, i.e. exactly the M5/M4 minimum spacing),
+for 60 um of parallel run.  The macro passes its own DRC because it is drawn
+on-grid at exactly 0.21, but the detailed router's own metal/vias have no
+margin there: every reported violation is a horizontal sliver 0.215 um tall
+at a pin edge (acceptance bboxes at local x 67-68 match the pin ends; tile
+DRT layer split 51 M5 / 12 M2 / 2 M4 at the 3-iteration diagnostic).
+This is a *pin-field geometry* limit, not congestion and not an RTL issue.
+
+## Fix options (macro change, not RTL)
+1. Bounded EN-escape respin: relax the escape pitch to >=0.7 um (508 tracks x
+   0.7 = 356 um < 358 um strip height, fits with ~2 um slack) or split the
+   tracks over three planes.  Re-run DRC/LVS/views.
+2. Or harden the decoder as a tall-thin macro abutted to the strip so each
+   pin is a short stub (no parallel corridor for the router to misuse).
+3. The RTL is unaffected: verified, synthesized and STA-clean with the SR
+   regenerators (latch loop broken by tile.sdc).  A standalone DRT (no
+   antenna/NDR passes) reaches 19 violations on the same DEF, so the
+   LibreLane DRT config also has ~20 removable violations of its own.
