@@ -100,3 +100,37 @@ sign-only loop limit-cycles over it.  Consequence for integration: 8 x 127 =
 1016 EN nets, not 127 broadcast nets.  The strip was designed with
 independent EN0..EN3 buses, so the pins exist; the tile PnR must close the
 congestion (flow_test/tile.yaml).
+
+---
+
+# Update 2026-11-28 night: tile PnR status (tile1/tile2)
+
+## What was run
+- `tile1.yaml`: die 300x760, strips at 2x PDN pitch, decoder channels 82 / 64 um.
+- `tile2.yaml`: die 520x760, strips at 3x PDN pitch (same stripe phase),
+  channels 147 / 224 um.
+- Both synthesize the full tile (per-element Bresenham decoder + DFF PD +
+  saturating loop accumulator + SR regenerators), place, CTS, route globally
+  and enter detailed routing.
+
+## Result: global routing has ZERO congestion, detailed routing has a hard
+## core of ~36-43 Metal Spacing violations, almost all on Metal5
+- GRT (tile2): M2 15.5 %, M3 8.9 %, M4 10.2 %, M5 6.3 % usage, 0 congested
+  tiles, 2724 nets.
+- DRT: 64 opt iterations + 40+ "stubborn tile" iterations converge to 43
+  (tile2) / 36 (tile1).  Layer split at the 3-iteration diagnostic:
+  M2 12, M4 2, M5 51.
+- Widening the channels 4x does NOT change the count -> the residual is at
+  the macro control-pin interface, not channel capacity.
+- The macro's own DRC is clean; the pins are 36 um long M5 strips at 5/5.5 um
+  pitch (plus the M4/M3 staircase groups), and the tile's logic area is only
+  ~21 000 um^2 (util ~5 % of the 520x760 die).
+
+## Consequence / next options
+1. Dump the .drc coordinates (standalone DRT running) and fix the pin
+   approach locally (they are few and localized).
+2. If the pin field itself is the limit, the macro needs a bounded EN-escape
+   respin: more vertical pitch or a second M4/M5 plane with a regular grid.
+   This is a *macro* change (DRC+LVS+views re-run), not an RTL change.
+3. The RTL is unaffected: it is verified and synthesizes/STA-passes with the
+   SR regenerators (latch loop broken by tile.sdc).
